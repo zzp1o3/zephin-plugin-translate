@@ -1,0 +1,537 @@
+{
+  "api_version": 1,
+  "id": "com.zephin.translate",
+  "name": "翻译",
+  "description": "划词翻译与截图翻译：拖选自动弹出译文，支持截图 OCR 弹窗与译文覆盖原图对照。",
+  "version": "0.1.0",
+  "min_host_version": "0.1.0",
+  "author": {
+    "name": "Zephin",
+    "github": "zzp1o3"
+  },
+  "repo": "https://github.com/zzp1o3/zephin-plugin-translate",
+  "license": "MIT",
+  "icon": "",
+  "runtime": {
+    "kind": "native",
+    "entry": "plugin.exe",
+    "args": []
+  },
+  "permissions": [
+    "storage",
+    "clipboard.read",
+    "clipboard.write",
+    "hotkeys",
+    "network",
+    "process.exec"
+  ],
+  "contributes": {
+    "pages": [
+      {
+        "id": "main",
+        "title": "翻译",
+        "icon": "translate",
+        "settings": [
+          {
+            "type": "switch",
+            "key": "selection_enabled",
+            "label": "划词翻译",
+            "default": false
+          },
+          {
+            "type": "select",
+            "key": "source_lang",
+            "label": "源语言",
+            "options": [
+              [
+                "auto",
+                "自动检测"
+              ],
+              [
+                "zh-Hans",
+                "简体中文"
+              ],
+              [
+                "zh-Hant",
+                "繁體中文"
+              ],
+              [
+                "en",
+                "English"
+              ],
+              [
+                "ja",
+                "日本語"
+              ],
+              [
+                "ko",
+                "한국어"
+              ],
+              [
+                "fr",
+                "Français"
+              ],
+              [
+                "de",
+                "Deutsch"
+              ],
+              [
+                "es",
+                "Español"
+              ],
+              [
+                "ru",
+                "Русский"
+              ],
+              [
+                "pt",
+                "Português"
+              ],
+              [
+                "it",
+                "Italiano"
+              ],
+              [
+                "ar",
+                "العربية"
+              ],
+              [
+                "th",
+                "ไทย"
+              ],
+              [
+                "vi",
+                "Tiếng Việt"
+              ]
+            ],
+            "default": "auto"
+          },
+          {
+            "type": "select",
+            "key": "target_lang",
+            "label": "目标语言",
+            "options": [
+              [
+                "zh-Hans",
+                "简体中文"
+              ],
+              [
+                "zh-Hant",
+                "繁體中文"
+              ],
+              [
+                "en",
+                "English"
+              ],
+              [
+                "ja",
+                "日本語"
+              ],
+              [
+                "ko",
+                "한국어"
+              ],
+              [
+                "fr",
+                "Français"
+              ],
+              [
+                "de",
+                "Deutsch"
+              ],
+              [
+                "es",
+                "Español"
+              ],
+              [
+                "ru",
+                "Русский"
+              ],
+              [
+                "pt",
+                "Português"
+              ],
+              [
+                "it",
+                "Italiano"
+              ],
+              [
+                "ar",
+                "العربية"
+              ],
+              [
+                "th",
+                "ไทย"
+              ],
+              [
+                "vi",
+                "Tiếng Việt"
+              ]
+            ],
+            "default": "zh-Hans"
+          },
+          {
+            "type": "select",
+            "key": "fallback_target",
+            "label": "源文已是目标语言时",
+            "options": [
+              [
+                "en",
+                "改译为 English"
+              ],
+              [
+                "zh-Hans",
+                "改译为简体中文"
+              ],
+              [
+                "none",
+                "不翻译"
+              ]
+            ],
+            "default": "en"
+          },
+          {
+            "type": "select",
+            "key": "provider_preset",
+            "label": "翻译服务",
+            "hint": "选 AI 模型需先在「AI 模型」页配置",
+            "options": [
+              [
+                "microsoft",
+                "微软翻译（免费）"
+              ],
+              [
+                "google",
+                "谷歌翻译（免费）"
+              ],
+              [
+                "yandex",
+                "Yandex 翻译（免费）"
+              ],
+              [
+                "iciba",
+                "爱词霸（免费）"
+              ],
+              [
+                "transmart",
+                "腾讯 TranSmart（免费）"
+              ],
+              [
+                "deepseek",
+                "DeepSeek"
+              ],
+              [
+                "qwen",
+                "通义千问 / 百炼"
+              ],
+              [
+                "zhipu",
+                "智谱 GLM"
+              ],
+              [
+                "moonshot",
+                "Kimi / Moonshot"
+              ],
+              [
+                "siliconflow",
+                "硅基流动"
+              ],
+              [
+                "openai",
+                "OpenAI"
+              ],
+              [
+                "ollama",
+                "Ollama（本地）"
+              ],
+              [
+                "lmstudio",
+                "LM Studio（本地）"
+              ],
+              [
+                "custom",
+                "自定义 OpenAI 兼容接口"
+              ]
+            ],
+            "default": "microsoft"
+          },
+          {
+            "type": "select",
+            "key": "ai_provider",
+            "label": "AI 提供方",
+            "options": [
+              [
+                "deepseek",
+                "DeepSeek"
+              ],
+              [
+                "qwen",
+                "通义千问 / 百炼"
+              ],
+              [
+                "zhipu",
+                "智谱 GLM"
+              ],
+              [
+                "moonshot",
+                "Kimi / Moonshot"
+              ],
+              [
+                "siliconflow",
+                "硅基流动"
+              ],
+              [
+                "openai",
+                "OpenAI"
+              ],
+              [
+                "ollama",
+                "Ollama（本地）"
+              ],
+              [
+                "lmstudio",
+                "LM Studio（本地）"
+              ],
+              [
+                "custom",
+                "自定义 OpenAI 兼容接口"
+              ]
+            ],
+            "default": "deepseek"
+          },
+          {
+            "type": "text",
+            "key": "api_url",
+            "label": "AI 接口地址",
+            "hint": "留空使用提供方默认地址",
+            "default": "",
+            "placeholder": "https://api.deepseek.com/v1"
+          },
+          {
+            "type": "text",
+            "key": "api_key",
+            "label": "AI API Key",
+            "hint": "本地模型可留空",
+            "default": "",
+            "placeholder": "sk-..."
+          },
+          {
+            "type": "text",
+            "key": "model",
+            "label": "AI 模型",
+            "hint": "留空使用默认模型",
+            "default": "",
+            "placeholder": "deepseek-chat"
+          },
+          {
+            "type": "select",
+            "key": "popup_position",
+            "label": "划词弹窗位置",
+            "options": [
+              [
+                "near_selection",
+                "选区右上角"
+              ],
+              [
+                "screen_top_right",
+                "屏幕右上角"
+              ]
+            ],
+            "default": "near_selection"
+          },
+          {
+            "type": "select",
+            "key": "ocr_model",
+            "label": "OCR 模型",
+            "hint": "首次使用自动下载，也可手动下载",
+            "options": [
+              [
+                "small",
+                "PP-OCRv6 Small（推荐，约 31 MB）"
+              ],
+              [
+                "tiny",
+                "PP-OCRv6 Tiny（约 6 MB）"
+              ]
+            ],
+            "default": "small"
+          },
+          {
+            "type": "switch",
+            "key": "ocr_auto_wrap",
+            "label": "OCR 自动换行",
+            "default": false
+          },
+          {
+            "type": "slider",
+            "key": "history_limit",
+            "label": "翻译历史存储数量",
+            "min": 10,
+            "max": 500,
+            "step": 10,
+            "default": 100,
+            "suffix": "条"
+          },
+          {
+            "type": "text",
+            "key": "free_url_microsoft",
+            "label": "微软翻译接口",
+            "hint": "支持 {source} / {target} 占位符",
+            "default": "https://api.cognitive.microsofttranslator.com/translate?api-version=3.0&to={target}&from={source}",
+            "placeholder": "https://api.cognitive.microsofttranslator.com/translate?api-version=3.0&to={target}&from={source}"
+          },
+          {
+            "type": "text",
+            "key": "free_url_google",
+            "label": "谷歌翻译接口",
+            "hint": "支持 {source} / {target} / {text} 占位符",
+            "default": "https://translate.google.com/translate_a/single?client=gtx&dt=t&dj=1&ie=UTF-8&oe=UTF-8&sl={source}&tl={target}&q={text}",
+            "placeholder": "https://translate.google.com/translate_a/single?client=gtx&dt=t&dj=1&ie=UTF-8&oe=UTF-8&sl={source}&tl={target}&q={text}"
+          },
+          {
+            "type": "text",
+            "key": "free_url_yandex",
+            "label": "Yandex 翻译接口",
+            "hint": "支持 {ucid} / {source} / {target} 占位符",
+            "default": "https://translate.yandex.net/api/v1/tr.json/translate?ucid={ucid}&srv=android&format=text&id={ucid}-0-0",
+            "placeholder": "https://translate.yandex.net/api/v1/tr.json/translate?ucid={ucid}&srv=android&format=text&id={ucid}-0-0"
+          },
+          {
+            "type": "text",
+            "key": "free_url_iciba",
+            "label": "爱词霸翻译接口",
+            "hint": "填完整接口地址",
+            "default": "https://dictionary.iciba.com/dictionary/fy/batch",
+            "placeholder": "https://dictionary.iciba.com/dictionary/fy/batch"
+          },
+          {
+            "type": "text",
+            "key": "free_url_transmart",
+            "label": "腾讯 TranSmart 接口",
+            "hint": "完整接口地址（POST JSON）",
+            "default": "https://transmart.qq.com/api/imt",
+            "placeholder": "https://transmart.qq.com/api/imt"
+          },
+          {
+            "type": "text",
+            "key": "tts_voice",
+            "label": "TTS 音色",
+            "hint": "如 zh-CN-XiaoxiaoNeural",
+            "default": "zh-CN-XiaoxiaoNeural",
+            "placeholder": "zh-CN-XiaoxiaoNeural"
+          },
+          {
+            "type": "slider",
+            "key": "tts_rate",
+            "label": "TTS 语速",
+            "min": 0.5,
+            "max": 2.0,
+            "step": 0.1,
+            "default": 1.0,
+            "suffix": "×"
+          },
+          {
+            "type": "slider",
+            "key": "tts_pitch",
+            "label": "TTS 音调",
+            "min": -50,
+            "max": 50,
+            "step": 1,
+            "default": 0,
+            "suffix": "Hz"
+          },
+          {
+            "type": "select",
+            "key": "tts_style",
+            "label": "TTS 风格",
+            "options": [
+              [
+                "general",
+                "通用"
+              ],
+              [
+                "chat",
+                "聊天"
+              ],
+              [
+                "cheerful",
+                "开心"
+              ],
+              [
+                "sad",
+                "悲伤"
+              ],
+              [
+                "angry",
+                "生气"
+              ],
+              [
+                "gentle",
+                "温柔"
+              ],
+              [
+                "newscast",
+                "新闻"
+              ],
+              [
+                "friendly",
+                "友好"
+              ],
+              [
+                "excited",
+                "兴奋"
+              ],
+              [
+                "whispering",
+                "耳语"
+              ]
+            ],
+            "default": "general"
+          },
+          {
+            "type": "text",
+            "key": "tts_endpoint",
+            "label": "TTS 接口地址（可选）",
+            "hint": "留空直连 Edge TTS；可填 STranslate 兼容端点",
+            "default": "",
+            "placeholder": "https://tts.wangwangit.com/v1/audio/speech"
+          },
+          {
+            "type": "button",
+            "id": "test_connection",
+            "label": "测试翻译连接",
+            "command": "test_connection"
+          },
+          {
+            "type": "button",
+            "id": "download_ocr",
+            "label": "下载 / 校验 OCR 模型",
+            "command": "download_ocr"
+          }
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "id": "open_panel",
+        "title": "打开翻译面板（显示上次翻译）",
+        "default_hotkey": "Ctrl+Alt+T"
+      },
+      {
+        "id": "translate_selection",
+        "title": "翻译选中文字（划词翻译）",
+        "default_hotkey": "Ctrl+Alt+D"
+      },
+      {
+        "id": "screenshot_translate",
+        "title": "截图覆盖翻译（译文直接显示在截图上对照原文）",
+        "default_hotkey": "Ctrl+Alt+X"
+      },
+      {
+        "id": "screenshot_ocr",
+        "title": "截图 OCR 翻译（弹窗显示原文与译文）",
+        "default_hotkey": "Ctrl+Alt+O"
+      }
+    ]
+  }
+}
