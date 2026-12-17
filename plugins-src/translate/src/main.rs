@@ -50,6 +50,8 @@ struct PopupChild {
 struct Runner {
     config: Arc<Mutex<Config>>,
     data_dir: PathBuf,
+    /// 宿主共享资源目录（OCR 模型）；默认由 data_dir 推导，可由 initialize 的 shared_dir 覆盖
+    shared_dir: PathBuf,
     children: Vec<Child>,
     popup_children: Vec<PopupChild>,
     overlay_children: Vec<OverlayChild>,
@@ -64,6 +66,7 @@ impl Runner {
         Self {
             config: Arc::new(Mutex::new(Config::default())),
             data_dir: PathBuf::from("plugin-state"),
+            shared_dir: PathBuf::from("shared"),
             children: Vec::new(),
             popup_children: Vec::new(),
             overlay_children: Vec::new(),
@@ -155,6 +158,7 @@ impl Runner {
                 anchor,
                 image_path: Some(image_path.to_string()),
                 data_dir: self.data_dir.display().to_string(),
+                shared_dir: self.shared_dir.display().to_string(),
                 config: self.config_snapshot(),
                 error: None,
                 result_path: None,
@@ -308,6 +312,7 @@ impl Runner {
             anchor: launch.anchor,
             image_path: None,
             data_dir: self.data_dir.display().to_string(),
+            shared_dir: self.shared_dir.display().to_string(),
             config: self.config_snapshot(),
             error: launch.error,
             result_path: None,
@@ -319,6 +324,7 @@ impl Runner {
     fn invoke(&mut self, command: &str) -> Value {
         let cfg = self.config_snapshot();
         let data_dir = self.data_dir.display().to_string();
+        let shared_dir = self.shared_dir.display().to_string();
         match command {
             "translate_selection" => {
                 hook::trigger_selection_translate(self.config.clone(), self.popup_tx.clone());
@@ -332,6 +338,7 @@ impl Runner {
                     anchor: None,
                     image_path: None,
                     data_dir,
+                    shared_dir,
                     config: cfg,
                     error: None,
                     result_path: None,
@@ -352,6 +359,7 @@ impl Runner {
                     anchor: None,
                     image_path: None,
                     data_dir,
+                    shared_dir,
                     config: cfg,
                     error: None,
                     result_path: None,
@@ -376,6 +384,7 @@ impl Runner {
                     anchor: None,
                     image_path: None,
                     data_dir,
+                    shared_dir,
                     config: cfg,
                     error: None,
                     result_path: Some(result_path),
@@ -392,6 +401,7 @@ impl Runner {
                     anchor: None,
                     image_path: None,
                     data_dir,
+                    shared_dir,
                     config: cfg,
                     error: None,
                     result_path: None,
@@ -408,6 +418,7 @@ impl Runner {
                     anchor: None,
                     image_path: None,
                     data_dir,
+                    shared_dir,
                     config: cfg,
                     error: None,
                     result_path: None,
@@ -419,7 +430,7 @@ impl Runner {
             }
             "selftest" => {
                 let model = self.config_snapshot().ocr_model_key();
-                let presence = models::model_present(&self.data_dir.display().to_string(), model);
+                let presence = models::model_present(&shared_dir, &data_dir, model);
                 json!({
                     "ok": models::is_worker_present(),
                     "worker": models::worker_path().map(|p| p.display().to_string()).unwrap_or_default(),
@@ -477,10 +488,24 @@ fn run_server() -> i32 {
                 let has_id = msg.get("id").is_some();
                 match method {
                     "initialize" => {
+                        let mut data_changed = false;
                         if let Some(dir) = params.get("data_dir").and_then(Value::as_str) {
                             if !dir.trim().is_empty() {
                                 runner.data_dir = PathBuf::from(dir);
+                                data_changed = true;
                             }
+                        }
+                        match params.get("shared_dir").and_then(Value::as_str) {
+                            Some(dir) if !dir.trim().is_empty() => {
+                                runner.shared_dir = PathBuf::from(dir);
+                            }
+                            _ if data_changed => {
+                                // 旧宿主未传 shared_dir：默认 <data_dir>/../shared
+                                runner.shared_dir = PathBuf::from(job::default_shared_dir(
+                                    &runner.data_dir.display().to_string(),
+                                ));
+                            }
+                            _ => {}
                         }
                         if let Some(settings) = params.get("settings") {
                             runner.update_settings(settings);
@@ -580,6 +605,7 @@ fn selftest_cli() -> i32 {
 fn ocr_test_cli(args: &[String]) -> i32 {
     let mut image: Option<PathBuf> = None;
     let mut data_dir = PathBuf::from("plugin-state");
+    let mut shared_dir: Option<PathBuf> = None;
     let mut model = String::from("tiny");
     let mut it = args.iter();
     while let Some(arg) = it.next() {
@@ -588,6 +614,11 @@ fn ocr_test_cli(args: &[String]) -> i32 {
             "--data-dir" => {
                 if let Some(dir) = it.next() {
                     data_dir = PathBuf::from(dir);
+                }
+            }
+            "--shared-dir" => {
+                if let Some(dir) = it.next() {
+                    shared_dir = Some(PathBuf::from(dir));
                 }
             }
             "--model" => {
@@ -602,11 +633,14 @@ fn ocr_test_cli(args: &[String]) -> i32 {
         }
     }
     let Some(image) = image else {
-        eprintln!("用法：plugin.exe --ocr-test --image <png> [--data-dir <dir>] [--model tiny|small]");
+        eprintln!("用法：plugin.exe --ocr-test --image <png> [--data-dir <dir>] [--shared-dir <dir>] [--model tiny|small]");
         return 2;
     };
     let data_dir_str = data_dir.display().to_string();
-    let models = match models::ensure_model(&data_dir_str, &model, |_, _, _| {}) {
+    let shared_dir_str = shared_dir
+        .map(|p| p.display().to_string())
+        .unwrap_or_else(|| job::default_shared_dir(&data_dir_str));
+    let models = match models::ensure_model(&shared_dir_str, &data_dir_str, &model, |_, _, _| {}) {
         Ok(m) => m,
         Err(err) => {
             println!("{}", json!({ "ok": false, "error": err }));

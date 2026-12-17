@@ -11,7 +11,7 @@ worker_candidates = [
     repo / "plugins-src" / "translate-ocr" / "target" / "release" / "zephin-translate-ocr.exe",
 ]
 worker_exe = next((p for p in worker_candidates if p.is_file()), None)
-out = repo / "assets" / "plugins" / "translate-0.1.0.zip"
+out = repo / "assets" / "plugins" / "translate-0.1.1.zip"
 if not plugin_exe.is_file():
     sys.exit(f"缺少插件可执行文件：{plugin_exe}（先运行 cargo build --release -p zephin-plugin-translate）")
 if worker_exe is None:

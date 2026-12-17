@@ -318,6 +318,8 @@ struct PopupApp {
     title: String,
     cfg: Config,
     data_dir: String,
+    /// 宿主共享资源目录（OCR 模型），与 data_dir 分离
+    shared_dir: String,
     is_test: bool,
     is_download: bool,
     is_ocr: bool,
@@ -396,12 +398,14 @@ impl PopupApp {
         let compare_enabled = state.compare_enabled;
         let (tts_tx, tts_rx) = mpsc::channel::<TtsEvent>();
         let settings_sync = SettingsFileSync::new(&job.data_dir);
+        let shared_dir = job.resolved_shared_dir();
         let mut app = Self {
             dark,
             theme_sync,
             title: String::new(),
             cfg,
             data_dir: job.data_dir.clone(),
+            shared_dir,
             is_test,
             is_download,
             is_ocr,
@@ -749,6 +753,7 @@ impl PopupApp {
     fn start_download_task(&mut self, ctx: &egui::Context) {
         let cfg = self.cfg.clone();
         let data_dir = self.data_dir.clone();
+        let shared_dir = self.shared_dir.clone();
         self.loading = true;
         self.error = None;
         self.progress_label.clear();
@@ -756,7 +761,7 @@ impl PopupApp {
         self.rx = Some(spawn_task(ctx, move |send| {
             let preset = cfg.ocr_model_key();
             let mut last_emit = Instant::now() - Duration::from_secs(1);
-            let result = models::ensure_model(&data_dir, preset, |label, done, total| {
+            let result = models::ensure_model(&shared_dir, &data_dir, preset, |label, done, total| {
                 let now = Instant::now();
                 if now.duration_since(last_emit).as_millis() >= 60 || done == total {
                     last_emit = now;
@@ -769,7 +774,7 @@ impl PopupApp {
             });
             match result {
                 Ok(_) => {
-                    models::touch_verified_marker(&data_dir, preset);
+                    models::touch_verified_marker(&shared_dir, preset);
                     send(TaskUpdate::Done(Ok(TaskResult::Text(format!(
                         "{} 已下载并通过 SHA-256 校验",
                         models::model_label(preset)
@@ -846,6 +851,7 @@ impl PopupApp {
         };
         let cfg = self.cfg.clone();
         let data_dir = self.data_dir.clone();
+        let shared_dir = self.shared_dir.clone();
         let compare = self.compare_enabled;
         let compare_provider = self.compare_provider.clone();
         self.loading = true;
@@ -864,17 +870,18 @@ impl PopupApp {
                 });
                 let preset = cfg.ocr_model_key();
                 let mut last_emit = Instant::now() - Duration::from_secs(1);
-                let models_paths = models::ensure_model(&data_dir, preset, |label, done, total| {
-                    let now = Instant::now();
-                    if now.duration_since(last_emit).as_millis() >= 60 || done == total {
-                        last_emit = now;
-                        send(TaskUpdate::Progress {
-                            label: label.to_string(),
-                            done,
-                            total,
-                        });
-                    }
-                })?;
+                let models_paths =
+                    models::ensure_model(&shared_dir, &data_dir, preset, |label, done, total| {
+                        let now = Instant::now();
+                        if now.duration_since(last_emit).as_millis() >= 60 || done == total {
+                            last_emit = now;
+                            send(TaskUpdate::Progress {
+                                label: label.to_string(),
+                                done,
+                                total,
+                            });
+                        }
+                    })?;
                 let worker = models::worker_path()?;
                 send(TaskUpdate::Progress {
                     label: "正在识别文字…".into(),
@@ -940,6 +947,10 @@ impl PopupApp {
             return;
         }
         for job in jobs {
+            // 共享目录随宿主 initialize 传入；后续任务文件里非空则同步
+            if !job.shared_dir.trim().is_empty() {
+                self.shared_dir = job.shared_dir.clone();
+            }
             // 同步宿主的凭证/模型/历史上限等设置，保留面板自身的服务与语言选择
             self.cfg.api_url = job.config.api_url.clone();
             self.cfg.api_key = job.config.api_key.clone();

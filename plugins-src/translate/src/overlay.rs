@@ -60,6 +60,8 @@ struct OverlayApp {
     mode: String,
     cfg: Config,
     data_dir: String,
+    /// 宿主共享资源目录（OCR 模型），与 data_dir 分离
+    shared_dir: String,
     origin: (i32, i32),
     result_path: Option<String>,
     image: RgbaImage,
@@ -308,6 +310,7 @@ fn translate_blocks(
 
 fn start_processing(
     cfg: Config,
+    shared_dir: String,
     data_dir: String,
     crop: RgbaImage,
     ctx: egui::Context,
@@ -334,7 +337,7 @@ fn start_processing(
             let png_path = job::save_temp_png(&png_bytes)?;
             png_cleanup = Some(png_path.clone());
             let preset = cfg.ocr_model_key();
-            let models_paths = models::ensure_model(&data_dir, preset, |label, done, total| {
+            let models_paths = models::ensure_model(&shared_dir, &data_dir, preset, |label, done, total| {
                 let text = if total > 0 {
                     format!("{} · {:.0}%", label, done as f32 / total as f32 * 100.0)
                 } else {
@@ -678,6 +681,7 @@ impl OverlayApp {
             mode: job.kind.clone(),
             cfg: job.config.clone(),
             data_dir: job.data_dir.clone(),
+            shared_dir: job.resolved_shared_dir(),
             origin,
             result_path: job.result_path.clone(),
             image,
@@ -793,6 +797,7 @@ impl OverlayApp {
         let cancel = self.reset_cancel_token();
         match start_processing(
             self.cfg.clone(),
+            self.shared_dir.clone(),
             self.data_dir.clone(),
             crop,
             ctx.clone(),

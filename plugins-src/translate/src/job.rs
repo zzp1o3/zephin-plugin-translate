@@ -27,6 +27,9 @@ pub struct JobSpec {
     pub image_path: Option<String>,
     #[serde(default)]
     pub data_dir: String,
+    /// 宿主共享资源目录（OCR 模型等）；旧版任务文件缺省时回退 `data_dir/../shared`。
+    #[serde(default)]
+    pub shared_dir: String,
     #[serde(default)]
     pub config: Config,
     /// 预置错误信息（如未选中文字时的提示弹窗）
@@ -35,6 +38,28 @@ pub struct JobSpec {
     /// 截图选区完成后写回选区结果（图片路径 + 锚点）的文件路径，供主进程启动后续窗口
     #[serde(default)]
     pub result_path: Option<String>,
+}
+
+/// 由插件数据目录推导默认共享目录：`<data_dir>/../shared`。
+pub fn default_shared_dir(data_dir: &str) -> String {
+    let path = PathBuf::from(data_dir);
+    match path.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => {
+            parent.join("shared").display().to_string()
+        }
+        _ => PathBuf::from("shared").display().to_string(),
+    }
+}
+
+impl JobSpec {
+    /// 子进程使用的共享目录：优先任务文件携带的值，缺失/空串时按 data_dir 推导。
+    pub fn resolved_shared_dir(&self) -> String {
+        if self.shared_dir.trim().is_empty() {
+            default_shared_dir(&self.data_dir)
+        } else {
+            self.shared_dir.clone()
+        }
+    }
 }
 
 fn temp_dir() -> PathBuf {
@@ -235,6 +260,7 @@ mod tests {
             anchor: None,
             image_path: None,
             data_dir: String::new(),
+            shared_dir: String::new(),
             config: Config::default(),
             error: None,
             result_path: None,
