@@ -1,7 +1,7 @@
 # 翻译（Zephin 插件）
 
-- 插件 ID：`com.zephin.translate` · 版本：`0.1.1`
-- 从 Zephin 安装：在「插件市场 → 官方插件 / 社区下载」粘贴 `https://github.com/zzp1o3/zephin-plugin-translate`，或下载本仓库 Latest Release 的 `zephin-plugin-translate-0.1.1-windows-x64.zip` 离线安装。
+- 插件 ID：`com.zephin.translate` · 版本：`0.1.2`
+- 从 Zephin 安装：在「插件市场」输入 `https://github.com/zzp1o3/zephin-plugin-translate`，或下载本仓库 Latest Release 的 `zephin-plugin-translate-0.1.2-windows-x64.zip` 离线安装。
 
 - **快捷键直接呼出翻译面板**（默认 `Ctrl+Alt+T`）：不依赖划词或截图，直接打开翻译面板并显示上次翻译的内容；原文框可直接编辑，按回车翻译（`Shift+Enter` 换行）。
 - **划词翻译**（自动划词默认关闭）：开启后鼠标拖选文字自动读取选区并弹出译文；随时可用快捷键 `Ctrl+Alt+D` 翻译当前选中文字。

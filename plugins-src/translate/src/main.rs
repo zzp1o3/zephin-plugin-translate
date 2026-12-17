@@ -432,8 +432,8 @@ impl Runner {
                 let model = self.config_snapshot().ocr_model_key();
                 let presence = models::model_present(&shared_dir, &data_dir, model);
                 json!({
-                    "ok": models::is_worker_present(),
-                    "worker": models::worker_path().map(|p| p.display().to_string()).unwrap_or_default(),
+                    "ok": models::is_worker_present(&shared_dir),
+                    "worker": models::worker_path(&shared_dir).map(|p| p.display().to_string()).unwrap_or_default(),
                     "ocr_model": model,
                     "ocr_model_present": presence,
                     "plugin_id": PLUGIN_ID,
@@ -647,7 +647,7 @@ fn ocr_test_cli(args: &[String]) -> i32 {
             return 2;
         }
     };
-    let worker = match models::worker_path() {
+    let worker = match models::ensure_worker(&shared_dir_str) {
         Ok(w) => w,
         Err(err) => {
             println!("{}", json!({ "ok": false, "error": err }));

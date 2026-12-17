@@ -348,7 +348,7 @@ fn start_processing(
                 }
                 ctx.request_repaint();
             })?;
-            let worker = models::worker_path()?;
+            let worker = models::ensure_worker(&shared_dir)?;
             set_status("正在识别文字…".into());
             let result = ocr::run_ocr(&worker, &models_paths, &png_path)?;
             if result.lines.is_empty() {

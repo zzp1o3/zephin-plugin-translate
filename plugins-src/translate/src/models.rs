@@ -60,27 +60,37 @@ pub fn touch_verified_marker(shared_dir: &str, preset: &str) {
     }
 }
 
-pub fn worker_path() -> Result<PathBuf, String> {
-    if let Ok(path) = std::env::var("ZEPHIN_TRANSLATE_OCR_WORKER") {
-        let p = PathBuf::from(path);
-        if p.is_file() {
-            return Ok(p);
-        }
-    }
+/// 插件自身所在目录（旧版把 ocr-worker.exe 与 plugin.exe 放在一起，保留兼容）。
+fn exe_dir() -> Result<PathBuf, String> {
     let exe = std::env::current_exe().map_err(|e| format!("获取插件路径失败：{e}"))?;
-    let dir = exe
-        .parent()
-        .ok_or_else(|| "无法确定插件目录".to_string())?;
-    let worker = dir.join("ocr-worker.exe");
-    if worker.is_file() {
-        Ok(worker)
-    } else {
-        Err(format!("缺少本地 OCR 引擎文件：{}", worker.display()))
-    }
+    exe.parent()
+        .map(Path::to_path_buf)
+        .ok_or_else(|| "无法确定插件目录".to_string())
 }
 
-pub fn is_worker_present() -> bool {
-    worker_path().is_ok()
+/// 查找可用的 OCR worker：优先共享目录 `<shared_dir>/runtimes/ocr-worker/ocr-worker.exe`，
+/// 回退环境变量与旧版插件目录；不触发下载。
+pub fn worker_path(shared_dir: &str) -> Result<PathBuf, String> {
+    let dir = exe_dir()?;
+    zephin_core::ocr_assets::find_worker(Path::new(shared_dir), &[dir.as_path()]).ok_or_else(|| {
+        format!(
+            "缺少本地 OCR 引擎：共享目录 {} 与插件目录 {} 均未找到 ocr-worker.exe",
+            zephin_core::ocr_assets::worker_dir(Path::new(shared_dir)).display(),
+            dir.display()
+        )
+    })
+}
+
+pub fn is_worker_present(shared_dir: &str) -> bool {
+    worker_path(shared_dir).is_ok()
+}
+
+/// 确保 OCR worker 可用：找不到时自动下载共享 worker 到
+/// `<shared_dir>/runtimes/ocr-worker/ocr-worker.exe`（在调用方 OCR 线程内执行）。
+pub fn ensure_worker(shared_dir: &str) -> Result<PathBuf, String> {
+    let dir = exe_dir()?;
+    zephin_core::ocr_assets::ensure_worker(Path::new(shared_dir), &[dir.as_path()], |_, _, _| {})
+        .map_err(|e| format!("本地 OCR 引擎缺失，自动下载失败：{e}"))
 }
 
 #[cfg(test)]

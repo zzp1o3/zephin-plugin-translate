@@ -3,7 +3,7 @@
   "id": "com.zephin.translate",
   "name": "翻译",
   "description": "划词翻译与截图翻译：拖选自动弹出译文，支持截图 OCR 弹窗与译文覆盖原图对照。",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "min_host_version": "0.1.0",
   "author": {
     "name": "Zephin",
@@ -25,7 +25,15 @@
     "network",
     "process.exec"
   ],
+  "requires": [
+
+    {"kind": "shared_asset", "id": "ocr-models-ppocrv6", "optional": true, "reason": "本地 OCR 模型"},
+    {"kind": "runtime", "id": "ocr-worker", "optional": true, "reason": "本地 OCR 引擎"}
+  ],
   "contributes": {
+    "quick_access": [
+      {"id": "translate", "title": "翻译", "icon": "translate", "command": "open_panel"}
+    ],
     "pages": [
       {
         "id": "main",

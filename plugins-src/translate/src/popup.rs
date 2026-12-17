@@ -775,10 +775,14 @@ impl PopupApp {
             match result {
                 Ok(_) => {
                     models::touch_verified_marker(&shared_dir, preset);
-                    send(TaskUpdate::Done(Ok(TaskResult::Text(format!(
-                        "{} 已下载并通过 SHA-256 校验",
-                        models::model_label(preset)
-                    )))));
+                    // 按钮语义是「准备好本地 OCR」：模型就绪后一并确保共享 worker 可用
+                    match models::ensure_worker(&shared_dir) {
+                        Ok(_) => send(TaskUpdate::Done(Ok(TaskResult::Text(format!(
+                            "{} 与本地 OCR 引擎已就绪",
+                            models::model_label(preset)
+                        ))))),
+                        Err(err) => send(TaskUpdate::Done(Err(err))),
+                    }
                 }
                 Err(err) => send(TaskUpdate::Done(Err(err))),
             }
@@ -882,7 +886,7 @@ impl PopupApp {
                             });
                         }
                     })?;
-                let worker = models::worker_path()?;
+                let worker = models::ensure_worker(&shared_dir)?;
                 send(TaskUpdate::Progress {
                     label: "正在识别文字…".into(),
                     done: 0,
