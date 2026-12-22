@@ -924,7 +924,9 @@ impl OverlayApp {
             }
             if let Some(sel) = self.selection {
                 if sel.width() >= 12.0 && sel.height() >= 12.0 {
-                    if self.mode == "ocr_text" {
+                    // "ocr_text" 与 "screenshot_ocr_copy" 同走"裁剪存盘退出"交接，
+                    // 后续由主进程按 kind 分发（弹窗翻译 / 静默复制）
+                    if matches!(self.mode.as_str(), "ocr_text" | "screenshot_ocr_copy") {
                         self.finish_ocr_selection(&ctx);
                     } else {
                         self.begin_processing(&ctx);
@@ -1001,6 +1003,8 @@ impl OverlayApp {
         // 顶部提示
         let hint = if self.mode == "ocr_text" {
             "拖动框选要 OCR 并翻译的区域（识别后弹出译文面板） · Esc 取消"
+        } else if self.mode == "screenshot_ocr_copy" {
+            "拖动框选要复制的文字（识别后直接复制进剪贴板） · Esc 取消"
         } else {
             "拖动框选要翻译的区域（译文直接覆盖显示在截图上，便于对照原文） · Esc 取消"
         };

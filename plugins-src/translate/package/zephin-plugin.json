@@ -3,7 +3,7 @@
   "id": "com.zephin.translate",
   "name": "翻译",
   "description": "划词翻译与截图翻译：拖选自动弹出译文，支持截图 OCR 弹窗与译文覆盖原图对照。",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "min_host_version": "0.1.0",
   "author": {
     "name": "Zephin",
@@ -539,6 +539,11 @@
         "id": "screenshot_ocr",
         "title": "截图 OCR 翻译（弹窗显示原文与译文）",
         "default_hotkey": "Ctrl+Alt+O"
+      },
+      {
+        "id": "screenshot_ocr_copy",
+        "title": "截图 OCR 复制（静默，识别文字直接进剪贴板）",
+        "default_hotkey": "Alt+Shift+S"
       }
     ]
   }

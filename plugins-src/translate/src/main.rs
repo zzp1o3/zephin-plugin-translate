@@ -19,6 +19,8 @@ mod overlay;
 mod popup;
 mod providers;
 mod sha256;
+mod silent_ocr;
+mod toast;
 mod translate;
 mod tts;
 
@@ -37,7 +39,9 @@ use job::JobSpec;
 
 struct OverlayChild {
     child: Child,
-    /// OCR 文本模式：选区完成后覆盖层写回结果文件，主进程据此拉起译文弹窗
+    /// 覆盖层任务类型：选区完成后覆盖层写回结果文件，主进程按类型决定后续
+    /// （"ocr_text" 拉译文弹窗；"screenshot_ocr_copy" 静默 OCR 直接复制）
+    kind: String,
     followup_result: Option<PathBuf>,
 }
 
@@ -113,9 +117,9 @@ impl Runner {
         self.prune_popup_children();
         retain_dead(&mut self.children);
 
-        // 截图选区覆盖层退出后：若写回了结果文件，说明用户在 OCR 文本模式下框选了区域，
-        // 此时关闭覆盖层并拉起译文弹窗（原文 + 译文 + 切换服务/重新翻译）。
-        let mut followups: Vec<PathBuf> = Vec::new();
+        // 截图选区覆盖层退出后：若写回了结果文件，说明用户框选了区域；
+        // 主进程按覆盖层任务类型分发（"ocr_text" 拉译文弹窗，"screenshot_ocr_copy" 静默复制）。
+        let mut followups: Vec<(String, PathBuf)> = Vec::new();
         let mut i = 0;
         while i < self.overlay_children.len() {
             let exited = match self.overlay_children[i].child.try_wait() {
@@ -126,13 +130,13 @@ impl Runner {
             if exited {
                 let entry = self.overlay_children.remove(i);
                 if let Some(path) = entry.followup_result {
-                    followups.push(path);
+                    followups.push((entry.kind, path));
                 }
             } else {
                 i += 1;
             }
         }
-        for path in followups {
+        for (kind, path) in followups {
             let Ok(bytes) = std::fs::read(&path) else {
                 continue;
             };
@@ -152,6 +156,17 @@ impl Runner {
                         arr.get(1)?.as_f64()? as f32,
                     ])
                 });
+            if kind == "screenshot_ocr_copy" {
+                // 静默 OCR：不弹任何窗口，后台线程 OCR 后直接写剪贴板；失败时弹小提示条
+                silent_ocr::spawn(
+                    image_path.to_string(),
+                    anchor,
+                    self.config_snapshot(),
+                    self.shared_dir.display().to_string(),
+                    self.data_dir.display().to_string(),
+                );
+                continue;
+            }
             let job = JobSpec {
                 kind: "ocr_text".into(),
                 text: None,
@@ -290,6 +305,7 @@ impl Runner {
             "--overlay" => {
                 self.overlay_children.push(OverlayChild {
                     child,
+                    kind: job.kind.clone(),
                     followup_result: followup,
                 });
             }
@@ -391,6 +407,32 @@ impl Runner {
                 };
                 match self.spawn_worker("--overlay", job) {
                     Ok(_) => json!({ "ok": true, "message": "请在截图上框选要 OCR 翻译的区域" }),
+                    Err(err) => json!({ "ok": false, "message": err }),
+                }
+            }
+            "screenshot_ocr_copy" => {
+                // 静默 OCR：框选后识别文字直接复制进剪贴板，不弹翻译界面
+                self.poll_children();
+                if !self.overlay_children.is_empty() {
+                    return json!({ "ok": true, "message": "截图窗口已打开" });
+                }
+                let result_path = match job::new_result_path() {
+                    Ok(p) => p.display().to_string(),
+                    Err(err) => return json!({ "ok": false, "message": err }),
+                };
+                let job = JobSpec {
+                    kind: "screenshot_ocr_copy".into(),
+                    text: None,
+                    anchor: None,
+                    image_path: None,
+                    data_dir,
+                    shared_dir,
+                    config: cfg,
+                    error: None,
+                    result_path: Some(result_path),
+                };
+                match self.spawn_worker("--overlay", job) {
+                    Ok(_) => json!({ "ok": true, "message": "请在截图上框选要复制的文字" }),
                     Err(err) => json!({ "ok": false, "message": err }),
                 }
             }
@@ -976,6 +1018,7 @@ fn main() {
     let code = match args.first().map(String::as_str) {
         Some("--popup") => popup::run_popup(),
         Some("--overlay") => overlay::run_overlay(),
+        Some("--toast") => toast::run_toast(),
         Some("--selftest") => selftest_cli(),
         Some("--ocr-test") => ocr_test_cli(&args[1..]),
         Some("--provider-test") => provider_test_cli(&args[1..]),

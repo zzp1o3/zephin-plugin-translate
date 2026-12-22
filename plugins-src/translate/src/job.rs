@@ -16,7 +16,7 @@ pub const INBOX_ENV: &str = "ZEPHIN_TRANSLATE_INBOX";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct JobSpec {
-    /// "translate" | "test" | "download_ocr" | "ocr_text" | "overlay_translate"
+    /// "translate" | "test" | "download_ocr" | "ocr_text" | "overlay_translate" | "toast"
     pub kind: String,
     #[serde(default)]
     pub text: Option<String>,

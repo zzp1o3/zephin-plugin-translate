@@ -10,7 +10,7 @@ import zipfile
 root = pathlib.Path(__file__).resolve().parent
 repo = root.parent.parent
 plugin_exe = repo / "target" / "release" / "zephin-plugin-translate.exe"
-out = repo / "assets" / "plugins" / "translate-0.1.2.zip"
+out = repo / "assets" / "plugins" / "translate-0.1.3.zip"
 if not plugin_exe.is_file():
     sys.exit(f"缺少插件可执行文件：{plugin_exe}（先运行 cargo build --release -p zephin-plugin-translate）")
 out.parent.mkdir(parents=True, exist_ok=True)
