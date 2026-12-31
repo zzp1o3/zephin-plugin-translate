@@ -117,6 +117,9 @@ impl ResultFeedback {
     }
 }
 
+/// `tts_playing` / `result_feedback` 中代表「原文朗读」的特殊索引。
+const TTS_SOURCE_INDEX: usize = usize::MAX;
+
 enum TtsEvent {
     Finished {
         index: usize,
@@ -1071,11 +1074,14 @@ impl PopupApp {
             ctx.request_repaint();
             return;
         }
-        let text = self
-            .results
-            .get(index)
-            .map(|r| r.text.clone())
-            .unwrap_or_default();
+        let text = if index == TTS_SOURCE_INDEX {
+            self.source_text.clone()
+        } else {
+            self.results
+                .get(index)
+                .map(|r| r.text.clone())
+                .unwrap_or_default()
+        };
         if text.trim().is_empty() {
             return;
         }
@@ -1414,6 +1420,7 @@ impl eframe::App for PopupApp {
         let mut copy_clicked = false;
         let mut copy_index: Option<usize> = None;
         let mut tts_click_index: Option<usize> = None;
+        let mut source_tts_clicked = false;
         let mut copy_source_clicked = false;
 
         let title = self.title.clone();
@@ -1647,8 +1654,32 @@ impl eframe::App for PopupApp {
                     {
                         copy_source_clicked = true;
                     }
+                    let playing_source = tts_playing_idx == Some(TTS_SOURCE_INDEX);
+                    let source_tts_icon = if playing_source {
+                        AppIcon::Stop
+                    } else {
+                        AppIcon::Volume2
+                    };
+                    if ui
+                        .add_enabled(
+                            !self.source_text.trim().is_empty(),
+                            IconButton::new(source_tts_icon)
+                                .active(playing_source)
+                                .min_size(Vec2::new(24.0, 22.0)),
+                        )
+                        .on_hover_text(if playing_source { "停止朗读原文" } else { "朗读原文" })
+                        .clicked()
+                    {
+                        source_tts_clicked = true;
+                    }
                     if copied_source_active {
                         ui.label(RichText::new("已复制").size(11.0).color(pal.success));
+                    }
+                    if let Some((text, color)) = status_for(TTS_SOURCE_INDEX) {
+                        ui.add(
+                            egui::Label::new(RichText::new(text).size(11.0).color(color))
+                                .truncate(),
+                        );
                     }
                     if let Some((err, t)) = &self.copy_error {
                         if t.elapsed().as_secs_f32() < 4.5 {
@@ -2004,6 +2035,9 @@ impl eframe::App for PopupApp {
             }
             if let Some(idx) = tts_click_index {
                 self.toggle_tts(&ctx, idx);
+            }
+            if source_tts_clicked {
+                self.toggle_tts(&ctx, TTS_SOURCE_INDEX);
             }
             if need_translate && !self.loading && !self.source_text.trim().is_empty() {
                 self.start_translate_task(&ctx, force_refresh);
