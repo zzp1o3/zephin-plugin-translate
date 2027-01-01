@@ -82,6 +82,8 @@ struct OverlayApp {
     copied: bool,
     started: std::time::Instant,
     shown: bool,
+    /// 显示后的帧计数：第 2 次 ui（首帧已 swap）再取消 cloak
+    reveal_frames: u8,
     cancelled: bool,
     hwnd_cache: isize,
     focus_until: Option<Instant>,
@@ -89,6 +91,24 @@ struct OverlayApp {
     cancel: Arc<AtomicBool>,
     /// 复制译文失败提示
     copy_failed: Option<String>,
+}
+
+/// DWM cloak：cloak=true 时 DWM 不合成该窗口（对用户不可见但仍可被 winit/输入正常管理）。
+/// 用于首帧内容就绪前把窗口藏起来（与截图插件同一套防闪方案）。
+fn set_cloak(hwnd: isize, cloak: bool) {
+    if hwnd == 0 {
+        return;
+    }
+    use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_CLOAK};
+    unsafe {
+        let v: i32 = if cloak { 1 } else { 0 };
+        let _ = DwmSetWindowAttribute(
+            HWND(hwnd as *mut core::ffi::c_void),
+            DWMWA_CLOAK,
+            &v as *const i32 as *const core::ffi::c_void,
+            std::mem::size_of::<i32>() as u32,
+        );
+    }
 }
 
 fn global_escape_pressed() -> bool {
@@ -702,6 +722,7 @@ impl OverlayApp {
             copied: false,
             started: std::time::Instant::now(),
             shown: false,
+            reveal_frames: 0,
             cancelled: false,
             hwnd_cache: 0,
             focus_until: None,
@@ -1422,9 +1443,25 @@ impl eframe::App for OverlayApp {
             Phase::Processing => self.draw_processing(ui),
             Phase::OverlayResult => self.draw_overlay_result(ui),
         }
+        // 防闪显形（与截图插件同一套）：
+        // 窗口尺寸比显示器小 2px，避免命中 Windows 全屏优化的 direct-flip 切换（整屏黑闪）；
+        // 首帧先 DWM cloak 再显示，等首帧 swap 完成后（第 2 次 ui）取消 cloak，
+        // 屏幕上出现的第一眼就是完整的冻结截图。
+        if self.shown && self.reveal_frames < 2 && hwnd != 0 {
+            self.reveal_frames = self.reveal_frames.saturating_add(1);
+            if self.reveal_frames == 2 {
+                set_cloak(hwnd, false);
+            } else {
+                ctx.request_repaint();
+            }
+        }
         if !self.shown {
             // 窗口先隐藏渲染出第一帧（冻结截图已上传纹理），再显示，避免出现白/黑闪屏
             self.shown = true;
+            if hwnd != 0 {
+                set_cloak(hwnd, true);
+                self.reveal_frames = 0;
+            }
             ctx.send_viewport_cmd(ViewportCommand::Visible(true));
             ctx.send_viewport_cmd(ViewportCommand::Focus);
             self.focus_until = Some(Instant::now() + Duration::from_millis(900));
@@ -1473,7 +1510,9 @@ pub fn run_overlay() -> i32 {
     let iw = image.width() as f32;
     let ih = image.height() as f32;
     let pos = Pos2::new(origin.0 as f32 / scale, origin.1 as f32 / scale);
-    let size = Vec2::new(iw / scale, ih / scale);
+    // 窗口比显示器小 2px（避开 Windows 全屏优化 direct-flip 黑闪）；绘制坐标系
+    // （logical_size）仍按整张截图的逻辑尺寸 → 纹理 1:1 物理像素绘制，仅最外侧 2px 被裁掉。
+    let size = Vec2::new((iw - 2.0).max(1.0) / scale, (ih - 2.0).max(1.0) / scale);
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Zephin 翻译")
